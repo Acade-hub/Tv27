@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Directorio de Canales — TV Ecuador</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header>
+    <a href="index.html" class="brand">
+      <div class="flag-bar">
+        <div class="y"></div>
+        <div class="b"></div>
+        <div class="r"></div>
+      </div>
+      <span>TV Ecuador en Vivo</span>
+    </a>
+    <nav>
+      <a href="index.html">En Vivo</a>
+      <a href="canales.html" class="active">Directorio</a>
+      <a href="agregar.html">Agregar Canal</a>
+      <a href="acerca.html">Acerca de</a>
+    </nav>
+    <div class="search-box">
+      <input type="text" id="dirSearch" placeholder="Filtrar directorio..." />
+    </div>
+  </header>
+
+  <main>
+    <h1 style="margin-bottom:0.5rem;">Directorio de Canales</h1>
+    <p style="color:var(--text-muted); font-size:0.95rem;">
+      Explora todos los canales nacionales, regionales y de noticias disponibles.
+    </p>
+
+    <div class="directory-grid" id="dirGrid"></div>
+  </main>
+
+  <footer>
+    TV Ecuador en Vivo &copy; 2027 — Los enlaces externos pertenecen a sus respectivos propietarios.
+  </footer>
+
+  <script src="js/channels.js"></script>
+  <script>
+    const channels = getChannels();
+    const dirGrid = document.getElementById("dirGrid");
+    const dirSearch = document.getElementById("dirSearch");
+
+    function renderDirectory() {
+      const q = dirSearch.value.toLowerCase().trim();
+      dirGrid.innerHTML = "";
+
+      const filtered = channels.filter(ch =>
+        ch.name.toLowerCase().includes(q) ||
+        ch.category.toLowerCase().includes(q) ||
+        (ch.city || "").toLowerCase().includes(q)
+      );
+
+      filtered.forEach(ch => {
+        const card = document.createElement("div");
+        card.className = "dir-card";
+        card.innerHTML = `
+          <div class="dir-card-header">
+            <div class="channel-logo">${ch.abbr || ch.name.slice(0, 3).toUpperCase()}</div>
+            <div>
+              <h3>${ch.name}</h3>
+              <span style="font-size:0.8rem; color:var(--text-muted);">${ch.category} • ${ch.city}</span>
+            </div>
+          </div>
+          <p>${ch.description || "Canal de televisión agregado por el usuario."}</p>
+          <div class="dir-actions">
+            <a href="index.html?canal=${encodeURIComponent(ch.id)}" class="btn btn-primary">Ver en vivo</a>
+            ${ch.officialUrl ? `<a href="${ch.officialUrl}" target="_blank" class="btn btn-outline">Web ↗</a>` : ""}
+          </div>
+        `;
+        dirGrid.appendChild(card);
+      });
+    }
+
+    dirSearch.addEventListener("input", renderDirectory);
+    renderDirectory();
+  </script>
+</body>
+</html>

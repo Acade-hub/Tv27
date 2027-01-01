@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TV Ecuador en Vivo — Reproductor</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+</head>
+<body>
+  <header>
+    <a href="index.html" class="brand">
+      <div class="flag-bar">
+        <div class="y"></div>
+        <div class="b"></div>
+        <div class="r"></div>
+      </div>
+      <span>TV Ecuador en Vivo</span>
+    </a>
+    <nav>
+      <a href="index.html" class="active">En Vivo</a>
+      <a href="canales.html">Directorio</a>
+      <a href="agregar.html">Agregar Canal</a>
+      <a href="acerca.html">Acerca de</a>
+    </nav>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Buscar canal..." />
+    </div>
+  </header>
+
+  <main>
+    <div class="player-layout">
+      <section class="player-section">
+        <div class="video-container">
+          <video id="videoPlayer" controls playsinline autoplay></video>
+          <div id="overlay" class="player-overlay">
+            <h3 id="overlayTitle">Selecciona un canal</h3>
+            <p id="overlayDesc">Elige un canal de la lista derecha para comenzar la transmisión.</p>
+            <a id="overlayLink" href="#" target="_blank" class="btn btn-primary" style="display:none;">
+              Abrir señal oficial ↗
+            </a>
+          </div>
+        </div>
+
+        <div class="now-playing">
+          <div>
+            <h2 id="currentTitle">Sin canal seleccionado</h2>
+            <p id="currentDesc">Televisión abierta y regional del Ecuador</p>
+          </div>
+          <div style="display:flex; gap:0.5rem;">
+            <a id="officialBtn" href="#" target="_blank" class="btn btn-outline" style="display:none;">
+              Web Oficial ↗
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <div class="categories" id="categoryBar">
+          <button class="cat-btn active" data-cat="Todos">Todos</button>
+          <button class="cat-btn" data-cat="Nacional">Nacional</button>
+          <button class="cat-btn" data-cat="Noticias">Noticias</button>
+          <button class="cat-btn" data-cat="Regional">Regional</button>
+        </div>
+        <div class="channel-list" id="channelList"></div>
+      </aside>
+    </div>
+  </main>
+
+  <footer>
+    TV Ecuador en Vivo &copy; 2027 — Los enlaces externos pertenecen a sus respectivos propietarios.
+  </footer>
+
+  <script src="js/channels.js"></script>
+  <script>
+    const channels = getChannels();
+    let activeCategory = "Todos";
+    let currentChannelId = null;
+    let hls = null;
+
+    const channelListEl = document.getElementById("channelList");
+    const searchInput = document.getElementById("searchInput");
+    const categoryBar = document.getElementById("categoryBar");
+    const video = document.getElementById("videoPlayer");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayDesc = document.getElementById("overlayDesc");
+    const overlayLink = document.getElementById("overlayLink");
+    const currentTitle = document.getElementById("currentTitle");
+    const currentDesc = document.getElementById("currentDesc");
+    const officialBtn = document.getElementById("officialBtn");
+
+    function renderChannels() {
+      const query = searchInput.value.toLowerCase().trim();
+      channelListEl.innerHTML = "";
+
+      const filtered = channels.filter(ch => {
+        const matchCat = activeCategory === "Todos" || ch.category === activeCategory;
+        const matchQuery = ch.name.toLowerCase().includes(query) || (ch.city || "").toLowerCase().includes(query);
+        return matchCat && matchQuery;
+      });
+
+      if (filtered.length === 0) {
+        channelListEl.innerHTML = `<p style="padding:1rem; text-align:center; color:#94a3b8; font-size:0.85rem;">No se encontraron canales.</p>`;
+        return;
+      }
+
+      filtered.forEach(ch => {
+        const card = document.createElement("div");
+        card.className = `channel-card ${ch.id === currentChannelId ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="channel-logo">${ch.abbr || ch.name.slice(0, 3).toUpperCase()}</div>
+          <div class="channel-info">
+            <h4>${ch.name}</h4>
+            <span>${ch.category} • ${ch.city}</span>
+          </div>
+        `;
+        card.addEventListener("click", () => selectChannel(ch));
+        channelListEl.appendChild(card);
+      });
+    }
+
+    function selectChannel(ch) {
+      currentChannelId = ch.id;
+      currentTitle.textContent = ch.name;
+      currentDesc.textContent = `${ch.category} • ${ch.city}`;
+
+      if (ch.officialUrl) {
+        officialBtn.href = ch.officialUrl;
+        officialBtn.style.display = "inline-flex";
+      } else {
+        officialBtn.style.display = "none";
+      }
+
+      if (hls) {
+        hls.destroy();
+        hls = null;
+      }
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+
+      if (ch.streamUrl) {
+        overlay.classList.add("hidden");
+        if (Hls.isSupported()) {
+          hls = new Hls();
+          hls.loadSource(ch.streamUrl);
+          hls.attachMedia(video);
+          hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+          hls.on(Hls.Events.ERROR, (_, data) => {
+            if (data.fatal) {
+              showFallback(ch, "No se pudo cargar la transmisión .m3u8 (puede estar bloqueada o caída).");
+            }
+          });
+        } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+          video.src = ch.streamUrl;
+          video.play().catch(() => {});
+        } else {
+          showFallback(ch, "Tu navegador no soporta reproducción HLS.");
+        }
+      } else {
+        showFallback(ch, "Este canal protege su señal en vivo. Ábrelo en su web oficial o agrega su enlace .m3u8 en la página Agregar Canal.");
+      }
+
+      renderChannels();
+    }
+
+    function showFallback(ch, message) {
+      overlay.classList.remove("hidden");
+      overlayTitle.textContent = ch.name;
+      overlayDesc.textContent = message;
+      if (ch.officialUrl) {
+        overlayLink.href = ch.officialUrl;
+        overlayLink.style.display = "inline-flex";
+      } else {
+        overlayLink.style.display = "none";
+      }
+    }
+
+    categoryBar.addEventListener("click", e => {
+      if (!e.target.classList.contains("cat-btn")) return;
+      document.querySelectorAll(".cat-btn").forEach(btn => btn.classList.remove("active"));
+      e.target.classList.add("active");
+      activeCategory = e.target.dataset.cat;
+      renderChannels();
+    });
+
+    searchInput.addEventListener("input", renderChannels);
+
+    renderChannels();
+
+    // Si viene ?canal=id en la URL, seleccionarlo automáticamente
+    const params = new URLSearchParams(window.location.search);
+    const paramId = params.get("canal");
+    if (paramId) {
+      const target = channels.find(c => c.id === paramId);
+      if (target) selectChannel(target);
+    }
+  </script>
+</body>
+</html>

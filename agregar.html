@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agregar Canal — TV Ecuador</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header>
+    <a href="index.html" class="brand">
+      <div class="flag-bar">
+        <div class="y"></div>
+        <div class="b"></div>
+        <div class="r"></div>
+      </div>
+      <span>TV Ecuador en Vivo</span>
+    </a>
+    <nav>
+      <a href="index.html">En Vivo</a>
+      <a href="canales.html">Directorio</a>
+      <a href="agregar.html" class="active">Agregar Canal</a>
+      <a href="acerca.html">Acerca de</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="panel">
+      <h1>Agregar Canal Personalizado</h1>
+      <p>
+        Agrega cualquier transmisión en formato <strong>.m3u8 (HLS)</strong>. Los canales se guardan localmente en tu navegador usando <code>localStorage</code>.
+      </p>
+
+      <form id="addForm">
+        <div class="form-group">
+          <label for="chName">Nombre del canal</label>
+          <input type="text" id="chName" placeholder="Ej. Canal Local HD" required />
+        </div>
+        <div class="form-group">
+          <label for="chCity">Ciudad / Región</label>
+          <input type="text" id="chCity" placeholder="Ej. Cuenca / Loja" value="Ecuador" />
+        </div>
+        <div class="form-group">
+          <label for="chCat">Categoría</label>
+          <select id="chCat">
+            <option value="Nacional">Nacional</option>
+            <option value="Noticias">Noticias</option>
+            <option value="Regional">Regional</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="chStream">URL del stream (.m3u8)</label>
+          <input type="url" id="chStream" placeholder="https://ejemplo.com/live/stream.m3u8" required />
+        </div>
+        <button type="submit" class="btn btn-primary">+ Guardar canal</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
+        <h2 style="margin:0;">Canales guardados</h2>
+        <button id="resetBtn" class="btn btn-outline">Restaurar lista por defecto</button>
+      </div>
+      <div id="customList"></div>
+    </div>
+  </main>
+
+  <footer>
+    TV Ecuador en Vivo &copy; 2027 — Los enlaces externos pertenecen a sus respectivos propietarios.
+  </footer>
+
+  <script src="js/channels.js"></script>
+  <script>
+    const addForm = document.getElementById("addForm");
+    const customList = document.getElementById("customList");
+    const resetBtn = document.getElementById("resetBtn");
+
+    function renderList() {
+      const list = getChannels();
+      customList.innerHTML = "";
+      list.forEach(ch => {
+        const item = document.createElement("div");
+        item.className = "custom-list-item";
+        item.innerHTML = `
+          <div>
+            <strong>${ch.name}</strong>
+            <div style="font-size:0.8rem; color:var(--text-muted);">${ch.category} • ${ch.city}</div>
+          </div>
+          <div style="display:flex; gap:0.5rem;">
+            <a href="index.html?canal=${encodeURIComponent(ch.id)}" class="btn btn-outline">Ver</a>
+            <button class="btn btn-danger" onclick="deleteChannel('${ch.id}')">Eliminar</button>
+          </div>
+        `;
+        customList.appendChild(item);
+      });
+    }
+
+    window.deleteChannel = function(id) {
+      const list = getChannels().filter(c => c.id !== id);
+      saveChannels(list);
+      renderList();
+    };
+
+    addForm.addEventListener("submit", e => {
+      e.preventDefault();
+      const name = document.getElementById("chName").value.trim();
+      const city = document.getElementById("chCity").value.trim() || "Ecuador";
+      const category = document.getElementById("chCat").value;
+      const streamUrl = document.getElementById("chStream").value.trim();
+
+      const newCh = {
+        id: "custom-" + Date.now(),
+        name,
+        abbr: name.slice(0, 3).toUpperCase(),
+        category,
+        city,
+        description: "Canal personalizado agregado por el usuario.",
+        streamUrl,
+        officialUrl: ""
+      };
+
+      const list = getChannels();
+      list.unshift(newCh);
+      saveChannels(list);
+      addForm.reset();
+      renderList();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      localStorage.removeItem("tv_ec_channels");
+      renderList();
+    });
+
+    renderList();
+  </script>
+</body>
+</html>
